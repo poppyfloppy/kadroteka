@@ -2,6 +2,8 @@
   "name": "kadroteka",
   "private": true,
   "scripts": {
+    "start": "node scripts/start.mjs",
+    "dev": "npm start",
     "offline": "node scripts/offline.mjs",
     "test": "node --test",
     "test:offline": "npm run offline && node --test checks/offline.mjs"

@@ -1,6 +1,7 @@
 // Демонстрационный набор. film — индекс названия, tile — ячейка атласа.
 // У отдельного файла вместо tile укажите src с путём к изображению.
-export const demo = {
+'use strict'
+const demo = {
   titles: ['Интерстеллар', 'Ла-Ла Ленд', 'Матрица', 'Титаник', 'Дюна'],
   frames: [
     { film: 0, tile: 0, alt: 'Космонавт среди ледяных гор' },
@@ -20,3 +21,5 @@ export const demo = {
     { film: 4, tile: 5, alt: 'Крылатый летательный аппарат над песками' },
   ],
 }
+
+if (typeof module !== 'undefined') module.exports = { demo }

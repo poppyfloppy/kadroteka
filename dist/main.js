@@ -1,7 +1,5 @@
 // Экран раунда, обратная связь и результаты (SPEC.md).
-import { demo } from './films.mjs'
-import { Round, POINTS, shuffled } from './round.mjs'
-import { setupSets } from './sets.mjs'
+'use strict'
 
 const $ = selector => document.querySelector(selector)
 const clone = selector => $(selector).content.firstElementChild.cloneNode(true)
@@ -23,6 +21,12 @@ const BONUS_MS = 1250
 let game
 let showResultTimer
 
+function showStorageWarning(text) {
+  const warning = $('#storage-warning')
+  warning.hidden = !text
+  warning.textContent = text
+}
+
 function start(set, shuffle = true) {
   clearTimeout(showResultTimer)
   const frames = shuffle ? shuffled(set.frames) : set.frames
@@ -34,6 +38,7 @@ function start(set, shuffle = true) {
   films.replaceChildren(...game.titles.map(createFilm))
   board.replaceChildren(...game.frames.map(createFrame))
   $('#total').textContent = frames.length
+  $('#reset').disabled = false
   $('#announce').textContent = ''
   render()
   window.scrollTo(0, 0)
@@ -165,4 +170,3 @@ $('#again').onclick = replay
 $('#results').onclick = showResult
 $('#help').onclick = () => $('#help-dialog').showModal()
 setupSets(start, demo)
-start(demo, false)

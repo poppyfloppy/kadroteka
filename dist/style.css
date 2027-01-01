@@ -283,6 +283,8 @@ dialog p { color: #c0bfcb; margin-top: 14px }
 
 /* Свой набор */
 #sets-dialog { max-width: min(575px, 94vw) }
+#sets-dialog::backdrop { background: var(--bg) }
+#storage-warning { color: var(--accent); margin-bottom: 12px }
 #groups { margin: 24px 0 8px }
 .group + .group { margin-top: 10px }
 .group-tools, .previews { display: flex; align-items: center; gap: 8px }
