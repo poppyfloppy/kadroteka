@@ -74,6 +74,10 @@
           <span class="sr">Найдено кадров</span>
           <strong id="matched">0</strong><span class="slash">/</span><span id="total"></span>
         </div>
+        <button id="all-in" aria-pressed="false" aria-describedby="bet-hint" hidden>
+          Ва-банк <b aria-hidden="true">×2</b>
+        </button>
+        <span id="bet-hint" class="sr">Следующий ответ учитывается дважды в баллах и точности. Нажми ещё раз для отмены.</span>
         <button id="results" class="subtle" hidden>Итоги</button>
         <button id="reset" class="reset icon-button" aria-label="Начать заново" title="Начать заново" disabled>
           <svg aria-hidden="true"><use href="#repeat-icon"/></svg>
@@ -136,6 +140,7 @@
     <button class="icon-button close" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#close-icon"/></svg></button>
     <h2 id="help-title">Как играть</h2>
     <p>Выбери фильм и нажимай на его кадры в любом порядке. Можно переключаться между фильмами, всё найденное сохранится до конца раунда.</p>
+    <p>Нажми <strong>«Ва-банк»</strong> перед выбором кадра. Получишь +2 за верный ответ или −2 за ошибку. При подсчёте точности такой ответ учитывается дважды. Бонус за фильм не удваивается. Чтобы отменить ставку, нажми ещё раз.</p>
     <ul class="rules">
       <li><b class="hit" data-rule="hit"></b>За каждый верный кадр</li>
       <li><b class="miss" data-rule="miss"></b>За ошибку. Можно пробовать снова.</li>
@@ -161,6 +166,7 @@
     <svg class="prize" aria-hidden="true"><use href="#star-icon"/></svg>
     <h2 id="end-title">Все кадры найдены!</h2>
     <div class="result"><strong id="final-score"></strong> из <span id="max-score"></span></div>
+    <div class="fineprint" id="final-accuracy"></div>
     <div class="breakdown">
       <div>Верные кадры <strong class="hit" id="earned"></strong></div>
       <div>Ошибки <strong class="miss" id="lost"></strong></div>
@@ -178,7 +184,7 @@
         <label>Кто готовит первым<input id="first-player" placeholder="Игрок 1" autocomplete="off" maxlength="24"></label>
         <label>Кто угадывает<input id="second-player" placeholder="Игрок 2" autocomplete="off" maxlength="24"></label>
       </div>
-      <p class="fineprint">Побеждает тот, у кого выше процент верных попыток. Тесты хранятся только до конца игры на двоих.</p>
+      <p class="fineprint">Побеждает тот, у кого выше точность. «Ва-банк» засчитывается как два верных ответа или две ошибки. Тесты хранятся до конца игры на двоих.</p>
       <button class="primary wide" type="submit">Подготовить первый тест</button>
     </form>
   </dialog>

@@ -105,6 +105,18 @@ header { border-bottom: 1px solid #ffffff12 }
 .separator { height: 24px; width: 1px; background: #ffffff26 }
 .found { gap: 6px; font-size: 1.1875rem; font-weight: 680 }
 .slash { color: #777783; font-weight: 500 }
+#all-in {
+  flex: none;
+  min-height: var(--button-height);
+  padding: 0 10px 0 14px;
+  color: var(--gold);
+  background: #ffd1710a;
+  box-shadow: inset 0 0 0 1px #ffd17140;
+}
+#all-in b { padding: 2px 6px; background: #ffd17120; border-radius: 7px; font-size: .875rem }
+#all-in[aria-pressed=true] { color: #30210a; background: var(--gold) }
+#all-in[aria-pressed=true] b { background: #30210a1a }
+.headline:has(#all-in[aria-pressed=true]) #instruction { color: var(--gold) }
 .reset { width: 44px; height: 44px; margin-left: 6px }
 .reset svg { transition: transform .3s }
 
@@ -325,8 +337,9 @@ dialog p { color: #c0bfcb; margin-top: 14px }
 .wide { margin-top: 24px; width: 100%; min-height: 48px }
 #end-dialog { text-align: center; max-width: min(402px, 94vw) }
 .prize { width: 44px; height: 44px; color: var(--gold); margin-bottom: 9px }
-.result { font-size: 1.125rem; font-weight: 640; color: var(--muted); margin-bottom: 14px }
+.result { font-size: 1.125rem; font-weight: 640; color: var(--muted); margin-bottom: 8px }
 .result strong { font-size: 2rem; color: var(--text); font-weight: 800 }
+#final-accuracy { margin-bottom: 16px }
 .breakdown { border-top: 1px solid var(--line); padding-top: 11px }
 .breakdown div { display: flex; justify-content: space-between; padding-top: 8px; color: #cfced7 }
 
@@ -347,7 +360,7 @@ body:not(.in-pair) .pair-only,
 #score-list { display: grid; gap: 10px; margin-top: 20px }
 .player-score { display: flex; align-items: center; justify-content: space-between; background: var(--bg); padding: 14px; gap: 8px; border-radius: 14px; text-align: left }
 .player-score strong { color: var(--good); font-size: 1.35rem; white-space: nowrap }
-.player-score .fineprint { margin-top: 4px; font-size: .8125rem }
+.player-score .fineprint { margin-top: 4px; font-size: .8125rem; white-space: pre-line }
 
 /* Свой набор */
 #sets-dialog { max-width: min(575px, 94vw); padding-bottom: 0; scroll-padding-bottom: 80px }
@@ -386,6 +399,7 @@ body:not(.in-pair) .pair-only,
   .plain:hover { color: white }
   .subtle:hover, .icon-button:enabled:hover { background: #ffffff0e }
   .reset:hover svg { transform: rotate(-35deg) }
+  #all-in[aria-pressed=false]:hover { background: #ffd17118 }
   .primary:hover, .film[aria-pressed=true]:hover { background: #c1acff }
   .film[aria-pressed=false]:enabled:hover { background: #292931 }
   .frame:enabled:hover::after { box-shadow: inset 0 0 0 2px var(--accent) }
@@ -437,6 +451,11 @@ body:not(.in-pair) .pair-only,
   .score span { display: none }
   .heading p { max-width: 46vw }
 }
+@media (min-width: 641px) and (max-width: 760px) {
+  .headline { flex-direction: column; align-items: stretch }
+  #all-in, #results { margin-left: auto }
+  .film { padding-inline: 6px; font-size: .875rem }
+}
 @media (max-width: 640px) {
   :root { --gap: 10px; --radius: 12px; --top-space: 21px }
   .wrap { width: calc(100% - 32px) }
@@ -459,6 +478,9 @@ body:not(.in-pair) .pair-only,
   .score svg { width: 23px; height: 23px }
   .separator { height: 18px }
   .reset { margin-left: auto; width: 38px; height: 38px }
+  #all-in { margin-left: auto; min-height: 38px; font-size: .875rem; padding-inline: 10px 7px; gap: 5px }
+  #all-in b { font-size: .8125rem; padding-inline: 4px }
+  #all-in:not([hidden]) ~ .reset { margin-left: 0 }
   #results { font-size: .875rem; padding: 0 10px; min-height: 36px; margin-left: auto }
   .chooser { top: 48px; margin-top: 0; padding-block: 11px 13px }
   #films { gap: 7px }
@@ -485,6 +507,7 @@ body:not(.in-pair) .pair-only,
   dialog button.subtle, dialog button.primary { font-size: .875rem; padding-inline: 11px }
 }
 @media (max-width: 465px) {
+  .score span { display: none }
   .tools .subtle { padding-inline: 10px; font-size: .8125rem }
   .tools .subtle svg { display: none }
   .players { flex-direction: column }
@@ -500,13 +523,15 @@ body:not(.in-pair) .pair-only,
 }
 @media (max-width: 365px) {
   .wrap { width: calc(100% - 24px) }
+  .stat { gap: 3px }
+  .found svg { display: none }
+  .hud { gap: 8px }
   .brand img { display: none }
   .tools .subtle { padding-inline: 7px }
   .tools { gap: 2px }
   #films.five { display: flex }
   .film { flex: 1 0 auto; max-width: 100%; gap: 6px }
   .files svg { display: none }
-  .hud:has(#results:not([hidden])) .score span { display: none }
   .frame { scroll-margin-top: 230px }
 }
 @media (max-height: 480px) {

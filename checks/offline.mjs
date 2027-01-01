@@ -206,6 +206,42 @@ test('В просмотре своей фотографии доступны п�
   assert.equal(await page.locator('#scale').innerText(), '100%')
 })
 
+test('Ва-банк можно отменить, лупа не тратит ставку, итоги учитывают оба вида попыток', async t => {
+  const page = await openGame(t)
+  await page.setViewportSize({ width: 375, height: 740 })
+  await startCustom(page)
+  const widths = await frameWidths(page)
+  const card = width => page.locator('.frame').nth(widths.indexOf(width))
+  const bet = page.getByRole('button', { name: 'Ва-банк' })
+  await bet.click()
+  assert.deepEqual(await page.locator('.legend b').allTextContents(), ['+2', '−2', '+2'])
+  await page.locator('.inspect').first().click()
+  await page.keyboard.press('Escape')
+  assert.equal(await bet.getAttribute('aria-pressed'), 'true')
+  await card(120).click()
+  assert.equal(await page.locator('#points').innerText(), '−2')
+  assert.equal(await bet.getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(await page.locator('.legend b').allTextContents(), ['+1', '−1', '+2'])
+
+  await bet.click()
+  await bet.click()
+  await card(100).click()
+  assert.equal(await page.locator('#points').innerText(), '−1')
+  await bet.click()
+  await card(110).click()
+  assert.equal(await page.locator('#points').innerText(), '3')
+  await card(120).click()
+  assert.equal(await bet.isVisible(), false)
+  await page.click('#results')
+  assert.equal(await page.locator('#final-score').innerText(), '6')
+  assert.equal(await page.locator('#max-score').innerText(), '10')
+  assert.match(await page.locator('#final-accuracy').innerText(), /66,67%.*4 из 6/)
+  assert.deepEqual(await page.locator('.breakdown strong').allTextContents(), ['+4', '−2', '+4'])
+  await page.click('#again')
+  assert.equal(await page.locator('#points').innerText(), '0')
+  assert.equal(await bet.getAttribute('aria-pressed'), 'false')
+})
+
 async function beginPair(page) {
   await page.click('#pair')
   await page.fill('#first-player', 'Лера')
@@ -213,13 +249,14 @@ async function beginPair(page) {
   await page.click('#pair-form [type=submit]')
 }
 
-async function solve(page, order) {
+async function solve(page, order, { betOnFirst = false } = {}) {
   await page.click('#play-test')
   assert.equal(await page.locator('#custom').isVisible(), false)
   assert.equal(await page.locator('#reset').isVisible(), false)
   assert.equal(await page.locator('.thumbnail').count(), 0)
   const cards = page.locator('.frame')
   const widths = await frameWidths(page)
+  if (betOnFirst) await page.click('#all-in')
   for (const width of order) {
     assert.ok(widths.includes(width))
     await cards.nth(widths.indexOf(width)).click()
@@ -251,15 +288,34 @@ test('Два своих теста, смена ролей и победа по �
   await checkCustom(page)
 })
 
-test('При одинаковой точности наборы разного размера дают ничью', async t => {
-  const page = await openGame(t, '../index.html')
+test('Ва-банк решает матч при трёх найденных кадрах и одном промахе у каждого', async t => {
+  const page = await openGame(t)
   await beginPair(page)
   await fillTest(page)
-  await solve(page, [100, 110, 120])
+  await solve(page, [120, 100, 110, 120], { betOnFirst: true })
+  await page.click('#pair-next')
+  await fillTest(page, 'День', 'Ночь')
+  await solve(page, [100, 120, 110, 120], { betOnFirst: true })
+  assert.deepEqual(await page.locator('#score-list strong').allTextContents(), ['60%', '80%'])
+  const scores = page.locator('.player-score')
+  assert.match(await scores.first().innerText(), /Ошибок 2[\s\S]*3 из 5/)
+  assert.match(await scores.last().innerText(), /Ошибок 1[\s\S]*4 из 5/)
+  assert.equal(await page.locator('#pair-outcome').innerText(), 'Выигрывает Лера')
+})
+
+test('При одинаковой точности разные размеры наборов и Ва-банк не меняют ничью', async t => {
+  const page = await openGame(t, '../index.html')
+  await page.click('#all-in')
+  await beginPair(page)
+  await fillTest(page)
+  await solve(page, [100, 110, 120], { betOnFirst: true })
   await page.click('#pair-next')
   await fillTest(page, 'День', 'Ночь', true)
   await solve(page, [100, 120])
   assert.equal(await page.locator('#pair-outcome').innerText(), 'Ничья')
+  assert.match(await page.locator('#score-list').innerText(), /8 баллов/)
+  await page.click('#pair-next')
+  assert.equal(await page.locator('#all-in').getAttribute('aria-pressed'), 'true')
 })
 
 test('Первый угадывающий выигрывает при большей точности, даже если у него меньше баллов', async t => {
