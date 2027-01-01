@@ -5,10 +5,13 @@ const $ = selector => document.querySelector(selector)
 const clone = selector => $(selector).content.firstElementChild.cloneNode(true)
 const board = $('#board')
 const films = $('#films')
+const allIn = $('#all-in')
 const plural = new Intl.PluralRules('ru')
 const units = { one: 'балл', few: 'балла', many: 'баллов' }
 const number = n => String(n).replace('-', '−')
 const signed = n => n > 0 ? '+' + n : number(n)
+const percent = accuracy => Number((accuracy * 100).toFixed(2)).toLocaleString('ru') + '%'
+const answers = result => result.hits + ' из ' + result.attempts + ' с учётом ставок'
 // Размеры встроенного атласа в ячейках.
 const COLUMNS = 3
 const ROWS = 5
@@ -83,12 +86,30 @@ function createFrame(frame, index) {
   return tile
 }
 
+function showRates(selector, rates) {
+  for (const badge of document.querySelectorAll(selector)) {
+    badge.textContent = signed(rates[badge.dataset.rule])
+  }
+}
+
+function renderBet() {
+  allIn.hidden = game.finished
+  allIn.setAttribute('aria-pressed', game.allIn)
+  allIn.title = game.allIn ? 'Отменить ставку' : 'Следующий ответ учитывается дважды'
+  const rates = game.rates
+  showRates('.legend [data-rule]', rates)
+  let instruction = 'Выбери фильм и отметь его кадры.'
+  if (game.finished) instruction = 'Все кадры на своих местах.'
+  else if (game.allIn) instruction = 'За кадр ' + signed(rates.hit) + ' или ' + signed(rates.miss) + '. Ответ идёт за два.'
+  $('#instruction').textContent = instruction
+}
+
 function render() {
   $('#points').textContent = number(game.score)
   $('#unit').textContent = units[plural.select(game.score)]
   $('#matched').textContent = game.found.size
   $('#results').hidden = !game.finished
-  $('#instruction').textContent = game.finished ? 'Все кадры на своих местах.' : 'Выбери фильм и отметь все кадры из него.'
+  renderBet()
   game.titles.forEach((title, i) => {
     const button = films.children[i]
     button.disabled = game.complete(i)
@@ -156,8 +177,9 @@ function showResult() {
   if (pairMatch) return showPairResult()
   $('#final-score').textContent = number(game.score)
   $('#max-score').textContent = game.maxScore
-  $('#earned').textContent = signed(game.found.size * POINTS.hit)
-  $('#lost').textContent = signed(game.errors * POINTS.miss)
+  $('#final-accuracy').textContent = 'Точность ' + percent(game.accuracy) + ' · ' + answers(game)
+  $('#earned').textContent = signed(game.earned)
+  $('#lost').textContent = signed(game.lost)
   $('#bonuses').textContent = signed(game.bonus)
   $('#end-dialog').showModal()
 }
@@ -170,8 +192,10 @@ function replay() {
 for (const close of document.querySelectorAll('[data-close]')) {
   close.onclick = () => close.closest('dialog').close()
 }
-for (const badge of document.querySelectorAll('[data-rule]')) {
-  badge.textContent = signed(POINTS[badge.dataset.rule])
+showRates('.rules [data-rule]', POINTS)
+allIn.onclick = () => {
+  game.toggleAllIn()
+  renderBet()
 }
 $('#reset').onclick = () => {
   if (game.finished || (!game.found.size && !game.errors)) replay()

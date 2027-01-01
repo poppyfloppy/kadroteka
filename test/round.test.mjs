@@ -12,7 +12,7 @@ test('У фильма может быть своё число кадров', () 
   const game = new Round(set)
   assert.deepEqual(game.totals, [2, 1, 3])
   assert.equal(game.active, 0)
-  assert.equal(game.maxScore, 12)
+  assert.equal(game.maxScore, 18)
 })
 
 test('Правильный кадр даёт балл только один раз', () => {
@@ -34,6 +34,40 @@ test('Ошибка даёт −1, тот же кадр остаётся дост
   game.select(1)
   assert.equal(game.pick(1).points, 3)
   assert.equal(game.score, 2)
+})
+
+test('Ва-банк удваивает вес одного ответа, найденный кадр не тратит ставку', () => {
+  const game = new Round(set)
+  game.toggleAllIn()
+  assert.equal(game.pick(1).points, -2)
+  assert.equal(game.pick(1).points, -1)
+  assert.equal(game.errors, 3)
+  assert.equal(game.lost, -3)
+  assert.equal(game.score, -3)
+
+  assert.equal(game.pick(0).points, 1)
+  game.toggleAllIn()
+  assert.equal(game.pick(0), null)
+  game.select(2)
+  assert.equal(game.pick(3).points, 2)
+  assert.equal(game.pick(4).points, 1)
+  assert.equal(game.earned, 4)
+  assert.equal(game.score, 1)
+  assert.equal(game.found.size, 3)
+  assert.equal(game.accuracy, 4 / 7)
+})
+
+test('Ва-банк удваивает баллы за кадр и сохраняет один бонус за фильм', () => {
+  const game = new Round(set)
+  for (const index of [0, 2, 1, 3, 4, 5]) {
+    game.toggleAllIn()
+    const change = game.pick(index)
+    assert.equal(change.points, change.bonus ? 4 : 2)
+  }
+  assert.equal(game.bonus, 6)
+  assert.equal(game.score, game.maxScore)
+  game.toggleAllIn()
+  assert.equal(game.allIn, false)
 })
 
 test('Прогресс частично собранного фильма сохраняется, завершённый пропускается', () => {
@@ -74,9 +108,8 @@ test('Переход от последнего фильма к первому и
   assert.equal(game.active, 0)
   for (const frame of [0, 2, 1]) game.pick(frame)
   assert.equal(game.finished, true)
-  assert.equal(game.score, 12)
   assert.equal(game.pick(1), null)
-  assert.equal(game.score, game.maxScore)
+  assert.equal(game.score, 12)
 })
 
 test('В демонстрации ровно 15 разных кадров и 5 бонусов', () => {
@@ -89,6 +122,7 @@ test('В демонстрации ровно 15 разных кадров и 5 �
   })
   assert.equal(game.finished, true)
   assert.equal(game.score, 25)
+  assert.equal(game.maxScore, 40)
 })
 
 test('Перемешивание сохраняет все связи и оставляет исходный массив без изменений', () => {

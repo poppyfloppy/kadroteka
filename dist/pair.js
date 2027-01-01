@@ -85,15 +85,16 @@ function swapRoles() {
 function scoreRow(result) {
   const row = clone('#score-template')
   row.querySelector('b').textContent = result.player
-  row.querySelector('strong').textContent = Number((result.accuracy * 100).toFixed(2)).toLocaleString('ru') + '%'
+  row.querySelector('strong').textContent = percent(result.accuracy)
   row.querySelector('.fineprint').textContent = number(result.score) + ' ' + units[plural.select(result.score)] +
-    ' · Кадров ' + result.found + ' · Ошибок ' + result.errors
+    ' · Кадров ' + result.found + ' · Ошибок ' + result.errors + '\nВерно ' + answers(result)
   return row
 }
 
 function showPairResult() {
   const { player, scores } = pairMatch
-  scores.push({ player, score: game.score, accuracy: game.accuracy, found: game.found.size, errors: game.errors })
+  const { score, accuracy, hits, errors, attempts } = game
+  scores.push({ player, score, accuracy, hits, errors, attempts, found: game.found.size })
   const [first, second] = scores
   let title = 'Первый раунд пройден'
   if (second) {
@@ -103,7 +104,7 @@ function showPairResult() {
   $('#pair-outcome').textContent = title
   $('#score-list').replaceChildren(...scores.map(scoreRow))
   $('#pair-summary').textContent = second
-    ? 'Точность — доля верных ответов среди всех попыток.'
+    ? 'При подсчёте точности «Ва-банк» идёт за два ответа. Бонусы за фильмы дают только баллы.'
     : player + ', теперь твоя очередь подготовить тест.'
   $('#pair-next').textContent = second ? 'К одиночной игре' : 'Подготовить ответный тест'
   $('#pair-next').onclick = second ? endMatch : swapRoles
