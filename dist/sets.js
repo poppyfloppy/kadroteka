@@ -5,7 +5,6 @@ const groups = panel.querySelector('#groups')
 const message = panel.querySelector('#set-message')
 const form = panel.querySelector('form')
 const demoButton = panel.querySelector('#demo')
-const warning = document.querySelector('#storage-warning')
 const rows = new Map()
 const skipped = []
 let activeURLs = []
@@ -32,7 +31,7 @@ async function setupSets(start, demo) {
   try {
     saved = await localSet.load()
   } catch {
-    warn('Браузер не дал прочитать сохранённый набор.')
+    showStorageWarning('Не удалось прочитать сохранённый набор.')
   }
   if (saved) {
     hasSavedSet = true
@@ -53,14 +52,16 @@ function resetEditor() {
 
 async function returnToDemo(start, demo) {
   try {
-    if (hasSavedSet) await saveChanges(localSet.remove)
+    await saveChanges(localSet.remove)
   } catch {
-    message.textContent = 'Не удалось удалить набор. Попробуй ещё раз.'
-    return
+    if (hasSavedSet) {
+      message.textContent = 'Не удалось удалить набор. Попробуй ещё раз.'
+      return
+    }
+    showStorageWarning('После перезагрузки может вернуться старый набор.')
   }
   hasSavedSet = false
   cleanup()
-  warn('')
   resetEditor()
   panel.close()
   start(demo)
@@ -79,17 +80,11 @@ async function startFromEditor(start) {
   try {
     await saveChanges(() => localSet.save(collection))
     hasSavedSet = true
-    warn('')
   } catch {
-    warn('Не удалось сохранить набор. Эти кадры доступны только до перезагрузки.')
+    showStorageWarning('Не удалось сохранить набор. Эти кадры доступны только до перезагрузки.')
   }
   panel.close()
   playCustom(collection, start)
-}
-
-function warn(text) {
-  warning.hidden = !text
-  warning.textContent = text
 }
 
 async function saveChanges(operation) {
@@ -97,6 +92,7 @@ async function saveChanges(operation) {
   message.textContent = 'Сохранение…'
   try {
     await operation()
+    showStorageWarning('')
   } finally {
     panel.inert = false
     message.textContent = ''

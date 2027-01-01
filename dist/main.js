@@ -21,6 +21,12 @@ const BONUS_MS = 1250
 let game
 let showResultTimer
 
+function showStorageWarning(text) {
+  const warning = $('#storage-warning')
+  warning.hidden = !text
+  warning.textContent = text
+}
+
 function start(set, shuffle = true) {
   clearTimeout(showResultTimer)
   const frames = shuffle ? shuffled(set.frames) : set.frames

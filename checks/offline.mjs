@@ -7,8 +7,9 @@ import { demo } from '../dist/films.js'
 async function openGame(t, entry = '../kadroteka.html') {
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
-  const page = await browser.newPage({ offline: true })
-  page.setDefaultTimeout(5000)
+  const context = await browser.newContext({ offline: true })
+  context.setDefaultTimeout(5000)
+  const page = await context.newPage()
   await page.goto(new URL(entry, import.meta.url).href)
   await page.locator('.frame').first().waitFor()
   return page
@@ -85,13 +86,26 @@ test('После перезагрузки открывается последн�
   assert.equal(await page.locator('.thumbnail').count(), 0)
 })
 
-test('При недоступном хранилище можно играть со своими кадрами с предупреждением', async t => {
+test('При временном запрете хранилища можно сыграть и удалить прежний набор после снятия запрета', async t => {
   const page = await openGame(t)
-  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+  await startCustom(page)
+  await page.addInitScript(() => {
+    const db = window.indexedDB
+    Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true })
+    window.allowStorage = () => Object.defineProperty(window, 'indexedDB', { value: db })
+  })
   await page.reload()
   await startCustom(page)
   await checkCustom(page)
   assert.match(await page.locator('#storage-warning').innerText(), /до перезагрузки/)
+  await page.evaluate(() => { window.allowStorage() })
+  await page.click('#custom')
+  await page.click('#demo')
+  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
+  const reopened = await page.context().newPage()
+  await reopened.goto(page.url())
+  await reopened.locator('.frame').first().waitFor()
+  assert.deepEqual(await reopened.locator('.film-title').allTextContents(), demo.titles)
 })
 
 test('Кадротека открывается без сети и показывает все разные участки атласа', async t => {
