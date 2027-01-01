@@ -115,7 +115,7 @@ async function saveChanges(operation) {
 function createSet(collection) {
   const titles = collection.map(group => group.title)
   const frames = collection.flatMap(({ files }, film) =>
-    files.map(file => ({ film, src: URL.createObjectURL(file) }))
+    files.map(file => ({ film, src: URL.createObjectURL(file), vector: file.type === 'image/svg+xml' }))
   )
   return { titles, frames }
 }

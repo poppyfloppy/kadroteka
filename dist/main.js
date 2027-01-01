@@ -70,6 +70,7 @@ function createFrame(frame, index) {
     const img = new Image()
     img.className = 'art'
     img.alt = ''
+    if (frame.vector) img.dataset.vector = ''
     img.src = frame.src
     art.replaceWith(img)
   } else {

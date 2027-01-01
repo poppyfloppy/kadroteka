@@ -7,10 +7,10 @@ import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { demo } from '../dist/films.js'
 
-async function openGame(t, entry = '../kadroteka.html') {
+async function openGame(t, entry = '../kadroteka.html', deviceScaleFactor = 1) {
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
-  const context = await browser.newContext({ offline: true })
+  const context = await browser.newContext({ offline: true, deviceScaleFactor })
   context.setDefaultTimeout(5000)
   const page = await context.newPage()
   await page.goto(new URL(entry, import.meta.url).href)
@@ -170,6 +170,8 @@ test('Лупа показывает отдельный кадр атласа, м
   const art = page.locator('#stage .art')
   assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[0])
   const normal = await art.boundingBox()
+  assert.equal(normal.width, 418)
+  assert.equal(await page.locator('#dimensions').textContent(), '418 × 251')
   await page.click('#zoom-in')
   assert.ok((await art.boundingBox()).width > normal.width)
   await page.keyboard.press('ArrowRight')
@@ -182,6 +184,49 @@ test('Лупа показывает отдельный кадр атласа, м
   await page.locator('.inspect').first().click()
   await page.click('#viewer [data-close]')
   assert.equal(await page.locator('#points').innerText(), '1')
+})
+
+test('На экране 2× лупа показывает пиксели оригинала 1:1, включая фотографии крупнее пяти окон', async t => {
+  const page = await openGame(t, '../kadroteka.html', 2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 4096
+    canvas.height = 1024
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = 'black'
+    for (let x = 0; x < canvas.width; x += 2) ctx.fillRect(x, 0, 1, canvas.height)
+    return canvas.toDataURL().split(',')[1]
+  })
+  await page.click('#custom')
+  await page.locator('.remove-group').last().click()
+  await page.fill('.name', 'Полосы')
+  await page.locator('#groups input[type=file]').setInputFiles({
+    name: 'stripes.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  await page.click('#sets-form [type=submit]')
+  await page.locator('img.art').waitFor()
+  await page.click('.inspect')
+  await page.click('#actual-size')
+  const photo = page.locator('#stage img')
+  assert.equal((await photo.boundingBox()).width, 2048)
+  assert.equal(await page.locator('#scale').textContent(), '100%')
+  const shot = await page.locator('#stage').screenshot()
+  const samples = await page.evaluate(async data => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(image, -Math.floor(image.width / 2), -Math.floor(image.height / 2))
+    return [...ctx.getImageData(0, 0, 64, 1).data].filter((_, i) => i % 4 === 0)
+  }, shot.toString('base64'))
+  assert.ok(samples.slice(1).every((value, i) => Math.abs(value - samples[i]) > 245))
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForFunction(() => document.querySelector('#stage img').getBoundingClientRect().width === 2048)
+  await page.click('#scale')
+  assert.ok((await photo.boundingBox()).width < page.viewportSize().width)
 })
 
 test('В просмотре своей фотографии доступны приближение, перетаскивание и сброс', async t => {
