@@ -7,10 +7,10 @@ import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { demo } from '../dist/films.js'
 
-async function openGame(t, entry = '../kadroteka.html') {
+async function openGame(t, entry = '../kadroteka.html', deviceScaleFactor = 1) {
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
-  const context = await browser.newContext({ offline: true })
+  const context = await browser.newContext({ offline: true, deviceScaleFactor })
   context.setDefaultTimeout(5000)
   const page = await context.newPage()
   await page.goto(new URL(entry, import.meta.url).href)
@@ -170,11 +170,18 @@ test('Лупа показывает отдельный кадр атласа, м
   const art = page.locator('#stage .art')
   assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[0])
   const normal = await art.boundingBox()
-  await page.click('#zoom-in')
+  assert.equal(normal.width, 418)
+  assert.equal(await page.locator('#dimensions').textContent(), '418 × 251')
+  for (let i = 0; i < 4; i++) await page.click('#zoom-in')
   assert.ok((await art.boundingBox()).width > normal.width)
+  assert.ok(await page.isDisabled('#zoom-in'))
+  // Когда кнопка выключается, браузер может снять фокус до следующей клавиши.
+  await page.locator('#zoom-in').blur()
   await page.keyboard.press('ArrowRight')
   assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[1])
   assert.equal(await page.locator('#scale').innerText(), '100%')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[2])
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#points').innerText(), '0')
   assert.equal(await page.locator('#matched').innerText(), '0')
@@ -184,6 +191,67 @@ test('Лупа показывает отдельный кадр атласа, м
   assert.equal(await page.locator('#points').innerText(), '1')
 })
 
+async function openStripes(page, width, height) {
+  const png = await page.evaluate(([width, height]) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = 'black'
+    for (let x = 0; x < canvas.width; x += 2) ctx.fillRect(x, 0, 1, canvas.height)
+    return canvas.toDataURL().split(',')[1]
+  }, [width, height])
+  await page.click('#custom')
+  await page.locator('.remove-group').last().click()
+  await page.fill('.name', 'Полосы')
+  await page.locator('#groups input[type=file]').setInputFiles({
+    name: 'stripes.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  await page.click('#sets-form [type=submit]')
+  await page.locator('img.art').waitFor()
+  await page.click('.inspect')
+  const photo = page.locator('#stage img')
+  await photo.waitFor()
+  return photo
+}
+
+test('Если фото помещается целиком, рамка лупы не уменьшает его', async t => {
+  const page = await openGame(t)
+  const photo = await openStripes(page, 800, 500)
+  assert.equal((await photo.boundingBox()).width, 800)
+  assert.equal(await page.locator('#scale').textContent(), '100%')
+})
+
+test('На экране 2× лупа показывает пиксели оригинала 1:1, включая фотографии крупнее пяти окон', async t => {
+  const page = await openGame(t, '../kadroteka.html', 2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const photo = await openStripes(page, 4096, 1024)
+  assert.equal(await page.locator('#scale').textContent(), '18%')
+  await page.click('#actual-size')
+  assert.equal((await photo.boundingBox()).width, 2048)
+  assert.equal(await page.locator('#scale').textContent(), '100%')
+  const shot = await page.locator('#stage').screenshot()
+  const samples = await page.evaluate(async data => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(image, -Math.floor(image.width / 2), -Math.floor(image.height / 2))
+    return [...ctx.getImageData(0, 0, 64, 1).data].filter((_, i) => i % 4 === 0)
+  }, shot.toString('base64'))
+  assert.ok(samples.slice(1).every((value, i) => Math.abs(value - samples[i]) > 245))
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForFunction(() => {
+    const box = document.querySelector('#stage img').getBoundingClientRect()
+    return Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1
+  })
+  assert.equal((await photo.boundingBox()).width, 2048)
+  await page.click('#scale')
+  assert.ok((await photo.boundingBox()).width < page.viewportSize().width)
+})
+
 test('В просмотре своей фотографии доступны приближение, перетаскивание и сброс', async t => {
   const page = await openGame(t, '../index.html')
   await startCustom(page)
@@ -191,6 +259,8 @@ test('В просмотре своей фотографии доступны п�
   await page.locator('.inspect').first().click()
   const art = page.locator('#stage img')
   assert.equal(await art.getAttribute('src'), src)
+  assert.equal(await page.locator('#actual-size').isVisible(), false)
+  assert.equal(await page.locator('#dimensions').innerText(), 'SVG')
   await page.click('#zoom-in')
   const box = await art.boundingBox()
   await page.locator('#stage').dispatchEvent('wheel', { deltaX: 40, deltaY: 0 })

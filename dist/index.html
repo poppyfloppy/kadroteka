@@ -117,7 +117,11 @@
 
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="viewer-bar">
-      <strong id="viewer-title" aria-live="polite"></strong>
+      <div class="viewer-info">
+        <strong id="viewer-title" aria-live="polite"></strong>
+        <span id="dimensions"></span>
+      </div>
+      <button class="subtle" id="actual-size" aria-label="Показать пиксель в пиксель" title="Показать пиксель в пиксель">1:1</button>
       <button class="icon-button" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#close-icon"/></svg></button>
     </div>
     <div id="stage"></div>
@@ -125,7 +129,7 @@
       <button class="icon-button" id="prev" aria-label="Предыдущий кадр"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
       <div class="zoom-controls">
         <button id="zoom-out" class="icon-button" aria-label="Отдалить">−</button>
-        <button id="scale" aria-label="Сбросить масштаб" title="Сбросить масштаб">100%</button>
+        <button id="scale" aria-label="Показать кадр целиком" title="Показать кадр целиком">100%</button>
         <button id="zoom-in" class="icon-button" aria-label="Приблизить">+</button>
       </div>
       <button class="icon-button" id="next" aria-label="Следующий кадр"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -142,7 +146,7 @@
       <li><b class="bonus" data-rule="bonus"></b>Когда собраны все кадры фильма</li>
     </ul>
     <p>У каждого кадра один фильм. Когда соберёшь фильм целиком, игра переключится на следующий.</p>
-    <p>Лупа открывает кадр без ответа. Приближай кнопкой «+», колёсиком или двумя пальцами. Потяни изображение, чтобы рассмотреть детали.</p>
+    <p>Лупа открывает кадр без ответа. Приближай кнопкой «+», колёсиком или двумя пальцами. Кнопка «1:1» показывает пиксель в пиксель. Нажми на процент, чтобы снова увидеть кадр целиком.</p>
     <p class="fineprint">В готовом наборе использованы иллюстрации по мотивам фильмов. В «Свой набор» можно добавить свои кадры.</p>
     <button class="primary wide" data-close>Понятно</button>
   </dialog>
