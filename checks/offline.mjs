@@ -172,11 +172,16 @@ test('Лупа показывает отдельный кадр атласа, м
   const normal = await art.boundingBox()
   assert.equal(normal.width, 418)
   assert.equal(await page.locator('#dimensions').textContent(), '418 × 251')
-  await page.click('#zoom-in')
+  for (let i = 0; i < 4; i++) await page.click('#zoom-in')
   assert.ok((await art.boundingBox()).width > normal.width)
+  assert.ok(await page.isDisabled('#zoom-in'))
+  // Когда кнопка выключается, браузер может снять фокус до следующей клавиши.
+  await page.locator('#zoom-in').blur()
   await page.keyboard.press('ArrowRight')
   assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[1])
   assert.equal(await page.locator('#scale').innerText(), '100%')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[2])
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#points').innerText(), '0')
   assert.equal(await page.locator('#matched').innerText(), '0')
@@ -186,20 +191,18 @@ test('Лупа показывает отдельный кадр атласа, м
   assert.equal(await page.locator('#points').innerText(), '1')
 })
 
-test('На экране 2× лупа показывает пиксели оригинала 1:1, включая фотографии крупнее пяти окон', async t => {
-  const page = await openGame(t, '../kadroteka.html', 2)
-  await page.setViewportSize({ width: 390, height: 844 })
-  const png = await page.evaluate(() => {
+async function openStripes(page, width, height) {
+  const png = await page.evaluate(([width, height]) => {
     const canvas = document.createElement('canvas')
-    canvas.width = 4096
-    canvas.height = 1024
+    canvas.width = width
+    canvas.height = height
     const ctx = canvas.getContext('2d')
     ctx.fillStyle = 'white'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = 'black'
     for (let x = 0; x < canvas.width; x += 2) ctx.fillRect(x, 0, 1, canvas.height)
     return canvas.toDataURL().split(',')[1]
-  })
+  }, [width, height])
   await page.click('#custom')
   await page.locator('.remove-group').last().click()
   await page.fill('.name', 'Полосы')
@@ -209,8 +212,24 @@ test('На экране 2× лупа показывает пиксели ори�
   await page.click('#sets-form [type=submit]')
   await page.locator('img.art').waitFor()
   await page.click('.inspect')
-  await page.click('#actual-size')
   const photo = page.locator('#stage img')
+  await photo.waitFor()
+  return photo
+}
+
+test('Если фото помещается целиком, рамка лупы не уменьшает его', async t => {
+  const page = await openGame(t)
+  const photo = await openStripes(page, 800, 500)
+  assert.equal((await photo.boundingBox()).width, 800)
+  assert.equal(await page.locator('#scale').textContent(), '100%')
+})
+
+test('На экране 2× лупа показывает пиксели оригинала 1:1, включая фотографии крупнее пяти окон', async t => {
+  const page = await openGame(t, '../kadroteka.html', 2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const photo = await openStripes(page, 4096, 1024)
+  assert.equal(await page.locator('#scale').textContent(), '18%')
+  await page.click('#actual-size')
   assert.equal((await photo.boundingBox()).width, 2048)
   assert.equal(await page.locator('#scale').textContent(), '100%')
   const shot = await page.locator('#stage').screenshot()
@@ -224,7 +243,11 @@ test('На экране 2× лупа показывает пиксели ори�
   }, shot.toString('base64'))
   assert.ok(samples.slice(1).every((value, i) => Math.abs(value - samples[i]) > 245))
   await page.setViewportSize({ width: 844, height: 390 })
-  await page.waitForFunction(() => document.querySelector('#stage img').getBoundingClientRect().width === 2048)
+  await page.waitForFunction(() => {
+    const box = document.querySelector('#stage img').getBoundingClientRect()
+    return Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1
+  })
+  assert.equal((await photo.boundingBox()).width, 2048)
   await page.click('#scale')
   assert.ok((await photo.boundingBox()).width < page.viewportSize().width)
 })
@@ -236,6 +259,8 @@ test('В просмотре своей фотографии доступны п�
   await page.locator('.inspect').first().click()
   const art = page.locator('#stage img')
   assert.equal(await art.getAttribute('src'), src)
+  assert.equal(await page.locator('#actual-size').isVisible(), false)
+  assert.equal(await page.locator('#dimensions').innerText(), 'SVG')
   await page.click('#zoom-in')
   const box = await art.boundingBox()
   await page.locator('#stage').dispatchEvent('wheel', { deltaX: 40, deltaY: 0 })

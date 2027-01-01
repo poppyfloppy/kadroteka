@@ -78,7 +78,8 @@ function setupViewer() {
   }
 
   function measure() {
-    fit = Math.min(stage.clientWidth / photo.width, stage.clientHeight / photo.height)
+    const box = stage.getBoundingClientRect()
+    fit = Math.min(box.width / photo.width, box.height / photo.height)
     if (!photo.vector) fit = Math.min(fit, 1)
     nativeZoom = photo.vector ? 1 : 1 / (fit * devicePixelRatio)
   }
@@ -161,12 +162,13 @@ function setupViewer() {
   scale.onclick = resetView
   prev.onclick = () => show(index - 1)
   next.onclick = () => show(index + 1)
-  dialog.onkeydown = event => {
+  document.addEventListener('keydown', event => {
+    if (!dialog.open || event.ctrlKey || event.metaKey) return
     const button = { ArrowLeft: prev, ArrowRight: next, '+': plus, '=': plus, '-': minus, '0': scale }[event.key]
-    if (!button || event.ctrlKey || event.metaKey) return
+    if (!button) return
     event.preventDefault()
     button.click()
-  }
+  })
   dialog.onclose = () => {
     if (dialog.open) return
     stage.replaceChildren()

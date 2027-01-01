@@ -287,7 +287,14 @@ dialog[open] { animation: enter .2s ease-out }
 dialog::backdrop { background: #050509b8; backdrop-filter: blur(7px) }
 @keyframes enter { from { transform: translateY(10px); opacity: 0 } }
 .close { position: absolute; top: 16px; right: 16px }
-#viewer { max-width: min(94vw, 1120px, max(640px, var(--photo-width, 1120px))); padding: 0; max-height: 98dvh; border-radius: 18px; background: #16161c }
+#viewer {
+  box-sizing: content-box;
+  max-width: min(94vw, 1120px, max(640px, var(--photo-width, 1120px)));
+  max-height: 98dvh;
+  padding: 0;
+  border-radius: 18px;
+  background: #16161c;
+}
 #viewer::backdrop { background: #050509e6 }
 #viewer[open] { animation: none }
 .viewer-bar, .zoom-controls { display: flex; align-items: center; justify-content: space-between }
