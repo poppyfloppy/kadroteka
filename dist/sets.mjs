@@ -5,6 +5,7 @@ const message = panel.querySelector('#set-message')
 const form = panel.querySelector('form')
 const demoButton = panel.querySelector('#demo')
 const rows = new Map()
+const skipped = []
 let activeURLs = []
 let decoding = 0
 
@@ -83,10 +84,13 @@ function refreshGroups() {
 }
 
 async function addPictures(row, files) {
+  // Предупреждения для пересекающихся загрузок выводим вместе.
+  if (!decoding) {
+    skipped.length = 0
+    message.textContent = 'Загрузка кадров…'
+  }
   decoding++
   form.querySelector('[type=submit]').disabled = true
-  message.textContent = 'Загрузка кадров…'
-  const skipped = []
   for (const file of files) {
     if (!rows.has(row)) break
     if (!await addPicture(row, file)) skipped.push(file.name)

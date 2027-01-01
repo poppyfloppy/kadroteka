@@ -136,6 +136,7 @@ function feedback(button, { points, bonus }) {
 
 function showResult() {
   if (!game.finished || $('dialog[open]')) return
+  clearTimeout(showResultTimer)
   $('#final-score').textContent = number(game.score)
   $('#max-score').textContent = game.maxScore
   $('#earned').textContent = signed(game.found.size * POINTS.hit)
