@@ -484,11 +484,6 @@ body:not(.in-pair) .pair-only,
   .actions { gap: 8px }
   dialog button.subtle, dialog button.primary { font-size: .875rem; padding-inline: 11px }
 }
-@media (max-width: 399px) {
-  .film { padding-inline: 7px }
-  .hud { gap: 10px }
-  .name { padding-inline: 9px }
-}
 @media (max-width: 465px) {
   .tools .subtle { padding-inline: 10px; font-size: .8125rem }
   .tools .subtle svg { display: none }
@@ -498,10 +493,13 @@ body:not(.in-pair) .pair-only,
   #help { width: 32px }
   #turn { font-size: 1.45rem }
 }
+@media (max-width: 399px) {
+  .film { padding-inline: 7px }
+  .hud { gap: 10px }
+  .name { padding-inline: 9px }
+}
 @media (max-width: 365px) {
   .wrap { width: calc(100% - 24px) }
-  .tools .subtle { font-size: .8125rem; padding-inline: 7px 9px }
-  .brand { font-size: 1.125rem; gap: 4px }
   .brand img { display: none }
   .tools .subtle { padding-inline: 7px }
   .tools { gap: 2px }

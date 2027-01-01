@@ -14,6 +14,7 @@ function setupViewer() {
   const pointers = new Map()
   const MAX_ZOOM = 5
   const STEP = 1.5
+  const WHEEL_STEP = 1.15
   let index, art
   let zoom = 1
   let x = 0
@@ -83,8 +84,9 @@ function setupViewer() {
   }
   stage.onlostpointercapture = event => pointers.delete(event.pointerId)
   stage.onwheel = event => {
+    if (!event.deltaY) return
     event.preventDefault()
-    move(zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15), point(event))
+    move(zoom * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP), point(event))
   }
   plus.onclick = () => move(zoom * STEP)
   minus.onclick = () => move(zoom / STEP)

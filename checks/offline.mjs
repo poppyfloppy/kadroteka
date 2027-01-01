@@ -49,16 +49,21 @@ async function fillTest(page, first = 'Море', last = 'Горы', twoFrames =
   await page.click('#sets-form [type=submit]')
 }
 
-async function checkCustom(page, titles = ['Море', 'Горы']) {
-  assert.deepEqual(await page.locator('.film-title').allTextContents(), titles)
-  assert.deepEqual(await page.locator('.counter').allTextContents(), ['0/2', '0/1'])
-  assert.equal(await page.locator('.frame').count(), 3)
-  const widths = await page.locator('.frame img').evaluateAll(images =>
+// Различаем тестовые файлы после перемешивания по их исходной ширине.
+function frameWidths(page) {
+  return page.locator('.frame img').evaluateAll(images =>
     Promise.all(images.map(async img => {
       await img.decode()
       return img.naturalWidth
     }))
   )
+}
+
+async function checkCustom(page, titles = ['Море', 'Горы']) {
+  assert.deepEqual(await page.locator('.film-title').allTextContents(), titles)
+  assert.deepEqual(await page.locator('.counter').allTextContents(), ['0/2', '0/1'])
+  assert.equal(await page.locator('.frame').count(), 3)
+  const widths = await frameWidths(page)
   assert.deepEqual(widths.toSorted((a, b) => a - b), [100, 110, 120])
   return widths
 }
@@ -100,6 +105,7 @@ test('Папка даёт редактируемые названия и тол�
   await page.locator('.frame').first().waitFor()
   assert.deepEqual(await page.locator('.film-title').allTextContents(), ['Вершины', 'Море'])
   assert.deepEqual(await page.locator('.counter').allTextContents(), ['0/1', '0/2'])
+  assert.deepEqual((await frameWidths(page)).toSorted((a, b) => a - b), [100, 110, 120])
 })
 
 test('Свои названия и кадры полностью заменяют демо до и после повторной игры', async t => {
@@ -187,6 +193,8 @@ test('В просмотре своей фотографии доступны п�
   assert.equal(await art.getAttribute('src'), src)
   await page.click('#zoom-in')
   const box = await art.boundingBox()
+  await page.locator('#stage').dispatchEvent('wheel', { deltaX: 40, deltaY: 0 })
+  assert.equal((await art.boundingBox()).width, box.width)
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
   await page.mouse.move(x, y)
@@ -211,10 +219,11 @@ async function solve(page, order) {
   assert.equal(await page.locator('#reset').isVisible(), false)
   assert.equal(await page.locator('.thumbnail').count(), 0)
   const cards = page.locator('.frame')
-  const widths = await cards.locator('img').evaluateAll(images =>
-    Promise.all(images.map(async img => { await img.decode(); return img.naturalWidth }))
-  )
-  for (const width of order) await cards.nth(widths.indexOf(width)).click()
+  const widths = await frameWidths(page)
+  for (const width of order) {
+    assert.ok(widths.includes(width))
+    await cards.nth(widths.indexOf(width)).click()
+  }
   await page.click('#results')
 }
 
@@ -251,6 +260,20 @@ test('При одинаковой точности наборы разного �
   await fillTest(page, 'День', 'Ночь', true)
   await solve(page, [100, 120])
   assert.equal(await page.locator('#pair-outcome').innerText(), 'Ничья')
+})
+
+test('Первый угадывающий выигрывает при большей точности, даже если у него меньше баллов', async t => {
+  const page = await openGame(t)
+  await beginPair(page)
+  await fillTest(page, 'День', 'Ночь', true)
+  await solve(page, [100, 120])
+  await page.click('#pair-next')
+  const root = await photoFolder(t)
+  await writeFile(join(root, 'Море', '3.svg'), picture(150).buffer)
+  await importFolder(page, root)
+  await page.click('#sets-form [type=submit]')
+  await solve(page, [100, 120, 100, 110, 150])
+  assert.match(await page.locator('#pair-outcome').innerText(), /Илья/)
 })
 
 test('На узком экране передача теста видна сразу, отмена матча возвращает начатый раунд', async t => {
