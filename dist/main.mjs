@@ -1,0 +1,167 @@
+// Экран раунда, обратная связь и результаты (SPEC.md).
+import { demo } from './films.mjs'
+import { Round, POINTS, shuffled } from './round.mjs'
+import { setupSets } from './sets.mjs'
+
+const $ = selector => document.querySelector(selector)
+const clone = selector => $(selector).content.firstElementChild.cloneNode(true)
+const board = $('#board')
+const films = $('#films')
+const plural = new Intl.PluralRules('ru')
+const units = { one: 'балл', few: 'балла', many: 'баллов' }
+const number = n => String(n).replace('-', '−')
+const signed = n => n > 0 ? '+' + n : number(n)
+// Размеры встроенного атласа в ячейках.
+const COLUMNS = 3
+const ROWS = 5
+// Более длинную полосу фильмов можно прокручивать.
+const MAX_TABS = 5
+const MAX_TITLE_LENGTH = 18
+// При бонусе оставляем время прочесть вторую строку.
+const FEEDBACK_MS = 800
+const BONUS_MS = 1250
+let game
+let showResultTimer
+
+function start(set, shuffle = true) {
+  clearTimeout(showResultTimer)
+  const frames = shuffle ? shuffled(set.frames) : set.frames
+  game = new Round({ titles: set.titles, frames })
+  const scrollable = set.titles.length > MAX_TABS || set.titles.some(title => title.length > MAX_TITLE_LENGTH)
+  $('.chooser').classList.toggle('scrollable', scrollable)
+  films.classList.toggle('five', !scrollable && set.titles.length === MAX_TABS)
+  films.style.gridTemplateColumns = set.titles.length < MAX_TABS ? 'repeat(' + set.titles.length + ', minmax(0, 1fr))' : ''
+  films.replaceChildren(...game.titles.map(createFilm))
+  board.replaceChildren(...game.frames.map(createFrame))
+  $('#total').textContent = frames.length
+  $('#announce').textContent = ''
+  render()
+  window.scrollTo(0, 0)
+}
+
+function createFilm(title, i) {
+  const button = clone('#film-template')
+  button.querySelector('.film-title').textContent = title
+  button.onclick = () => {
+    game.select(i)
+    render()
+    $('#announce').textContent = 'Выбран фильм «' + title + '»'
+  }
+  return button
+}
+
+function createFrame(frame, index) {
+  const button = clone('#frame-template')
+  const art = button.querySelector('.art')
+  if (frame.src) {
+    const img = new Image()
+    img.className = 'art'
+    img.alt = ''
+    img.src = frame.src
+    art.replaceWith(img)
+  } else {
+    const x = 100 * (frame.tile % COLUMNS) / (COLUMNS - 1)
+    const y = 100 * Math.floor(frame.tile / COLUMNS) / (ROWS - 1)
+    art.style.setProperty('--position', x + '% ' + y + '%')
+  }
+  button.setAttribute('aria-label', frame.alt || 'Кадр ' + (index + 1))
+  button.onclick = () => choose(button, index)
+  return button
+}
+
+function render() {
+  $('#points').textContent = number(game.score)
+  $('#unit').textContent = units[plural.select(game.score)]
+  $('#matched').textContent = game.found.size
+  $('#results').hidden = !game.finished
+  $('#instruction').textContent = game.finished ? 'Все кадры на своих местах.' : 'Выбери фильм и отметь все кадры из него.'
+  game.titles.forEach((title, i) => {
+    const button = films.children[i]
+    button.disabled = game.complete(i)
+    button.setAttribute('aria-pressed', !game.finished && i === game.active)
+    button.querySelector('.counter').textContent = game.counts[i] + '/' + game.totals[i]
+    button.setAttribute('aria-label', title + ', найдено ' + game.counts[i] + ' из ' + game.totals[i])
+  })
+  if (!game.finished && films.scrollWidth > films.clientWidth) revealActive()
+}
+
+function revealActive() {
+  const button = films.children[game.active]
+  const left = button.offsetLeft - films.offsetLeft
+  const right = left + button.offsetWidth
+  if (left < films.scrollLeft) films.scrollLeft = left
+  if (right > films.scrollLeft + films.clientWidth) films.scrollLeft = right - films.clientWidth
+}
+
+function choose(button, index) {
+  const change = game.pick(index)
+  if (!change) return
+  const title = game.titles[change.film]
+  if (change.points > 0) {
+    button.disabled = true
+    button.querySelector('.caption span').textContent = title
+    button.setAttribute('aria-label', 'Найдено. ' + title)
+  }
+  feedback(button, change)
+  render()
+  const next = change.bonus && !game.finished ? ' Теперь «' + game.titles[game.active] + '».' : ''
+  const outcome = change.points < 0 ? 'Ошибка.' : change.bonus ? 'Фильм собран!' : 'Верно!'
+  $('#announce').textContent = outcome + ' ' + signed(change.points) + '. Счёт ' + game.score + '.' + next
+  if (game.finished) showResultTimer = setTimeout(showResult, BONUS_MS)
+}
+
+function feedback(button, { points, bonus }) {
+  const wrong = points < 0
+  const duration = bonus ? BONUS_MS : FEEDBACK_MS
+  button.querySelector('.flash')?.remove()
+  button.classList.toggle('wrong', wrong)
+  const flash = document.createElement('span')
+  flash.style.setProperty('--duration', duration + 'ms')
+  flash.className = 'flash ' + (wrong ? 'miss' : 'hit')
+  flash.setAttribute('aria-hidden', 'true')
+  flash.textContent = signed(points - bonus)
+  if (bonus) {
+    const label = document.createElement('small')
+    label.className = 'bonus'
+    label.textContent = signed(bonus) + ' за весь фильм'
+    flash.append(label)
+  }
+  button.append(flash)
+  setTimeout(() => {
+    if (!flash.isConnected) return
+    button.classList.remove('wrong')
+    flash.remove()
+  }, duration)
+}
+
+function showResult() {
+  if (!game.finished || $('dialog[open]')) return
+  $('#final-score').textContent = number(game.score)
+  $('#max-score').textContent = game.maxScore
+  $('#earned').textContent = signed(game.found.size * POINTS.hit)
+  $('#lost').textContent = signed(game.errors * POINTS.miss)
+  $('#bonuses').textContent = signed(game.bonus)
+  $('#end-dialog').showModal()
+}
+
+function replay() {
+  $('dialog[open]')?.close()
+  start(game)
+}
+
+for (const close of document.querySelectorAll('[data-close]')) {
+  close.onclick = () => close.closest('dialog').close()
+}
+for (const badge of document.querySelectorAll('[data-rule]')) {
+  badge.textContent = signed(POINTS[badge.dataset.rule])
+}
+$('#reset').onclick = () => {
+  if (game.finished || (!game.found.size && !game.errors)) replay()
+  else $('#reset-dialog').showModal()
+}
+$('#confirm-reset').onclick = replay
+$('#again').onclick = replay
+$('#results').onclick = showResult
+$('#help').onclick = () => $('#help-dialog').showModal()
+setupSets(start, demo)
+start(demo, false)
