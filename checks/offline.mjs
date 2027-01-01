@@ -1,17 +1,98 @@
-// Проверяем именно отрисованные стили автономной игры в Chrome без сети.
+// Игра из распакованной папки и автономный HTML в Chrome без сети.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chromium } from 'playwright-core'
-import { demo } from '../dist/films.mjs'
+import { demo } from '../dist/films.js'
 
-async function openGame(t) {
+async function openGame(t, entry = '../kadroteka.html') {
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
   const page = await browser.newPage({ offline: true })
   page.setDefaultTimeout(5000)
-  await page.goto(new URL('../kadroteka.html', import.meta.url).href)
+  await page.goto(new URL(entry, import.meta.url).href)
+  await page.locator('.frame').first().waitFor()
   return page
 }
+
+test('Двойной клик по index.html в распакованной папке запускает раунд без сервера', async t => {
+  const page = await openGame(t, '../index.html')
+  const frames = page.locator('.frame')
+  assert.equal(await frames.count(), demo.frames.length)
+  await frames.nth(demo.frames.findIndex(frame => frame.film === 0)).click()
+  assert.equal(await page.locator('#points').textContent(), '1')
+})
+
+async function startCustom(page) {
+  await page.click('#custom')
+  const names = page.locator('#groups .name')
+  const inputs = page.locator('#groups input[type=file]')
+  const picture = width => ({
+    name: width + '.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="50"/>`),
+  })
+  await names.first().fill('Море')
+  await names.last().fill('Горы')
+  await inputs.first().setInputFiles([picture(100), picture(110)])
+  await inputs.last().setInputFiles(picture(120))
+  await page.click('#sets-form [type=submit]')
+  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
+}
+
+async function checkCustom(page, titles = ['Море', 'Горы']) {
+  assert.deepEqual(await page.locator('.film-title').allTextContents(), titles)
+  assert.deepEqual(await page.locator('.counter').allTextContents(), ['0/2', '0/1'])
+  assert.equal(await page.locator('.frame').count(), 3)
+  const widths = await page.locator('.frame img').evaluateAll(images =>
+    Promise.all(images.map(async img => {
+      await img.decode()
+      return img.naturalWidth
+    }))
+  )
+  assert.deepEqual(widths.toSorted((a, b) => a - b), [100, 110, 120])
+  return widths
+}
+
+test('Свои названия и кадры полностью заменяют демо до и после повторной игры', async t => {
+  const page = await openGame(t, '../index.html')
+  await startCustom(page)
+  const widths = await checkCustom(page)
+  const frames = page.locator('.frame')
+  for (const width of [100, 110, 120]) await frames.nth(widths.indexOf(width)).click()
+  await page.click('#results')
+  assert.equal(await page.locator('#final-score').textContent(), '7')
+  await page.click('#again')
+  await checkCustom(page)
+})
+
+test('После перезагрузки открывается последний запущенный набор до явного возврата демо', async t => {
+  const page = await openGame(t)
+  await startCustom(page)
+  await page.click('#custom')
+  await page.locator('.name').first().fill('Лес')
+  await page.click('#sets-form [type=submit]')
+  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.locator('.frame').first().waitFor()
+  await checkCustom(page, ['Лес', 'Горы'])
+  await page.click('#custom')
+  await page.locator('.thumbnail').nth(2).waitFor()
+  assert.equal(await page.locator('.thumbnail').count(), 3)
+  await page.click('#demo')
+  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.locator('.frame').first().waitFor()
+  assert.deepEqual(await page.locator('.film-title').allTextContents(), demo.titles)
+  assert.equal(await page.locator('.thumbnail').count(), 0)
+})
+
+test('При недоступном хранилище можно играть со своими кадрами с предупреждением', async t => {
+  const page = await openGame(t)
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+  await page.reload()
+  await startCustom(page)
+  await checkCustom(page)
+  assert.match(await page.locator('#storage-warning').innerText(), /до перезагрузки/)
+})
 
 test('Кадротека открывается без сети и показывает все разные участки атласа', async t => {
   const page = await openGame(t)

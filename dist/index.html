@@ -8,7 +8,6 @@
   <title>Кадротека — Найди все кадры</title>
   <link rel="icon" href="images/mark.svg">
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="main.mjs"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
@@ -43,7 +42,7 @@
         <button id="help" class="plain" aria-label="Как играть">
           <svg aria-hidden="true"><use href="#help-icon"/></svg><span>Как играть</span>
         </button>
-        <button id="custom" class="subtle">
+        <button id="custom" class="subtle" disabled>
           <svg aria-hidden="true"><use href="#add-icon"/></svg>Свой набор
         </button>
       </div>
@@ -68,11 +67,12 @@
           <strong id="matched">0</strong><span class="slash">/</span><span id="total"></span>
         </div>
         <button id="results" class="subtle" hidden>Итоги</button>
-        <button id="reset" class="reset icon-button" aria-label="Начать заново" title="Начать заново">
+        <button id="reset" class="reset icon-button" aria-label="Начать заново" title="Начать заново" disabled>
           <svg aria-hidden="true"><use href="#repeat-icon"/></svg>
         </button>
       </div>
     </section>
+    <p id="storage-warning" role="status" hidden></p>
     <div class="chooser">
       <div id="films" role="group" aria-label="Выбери фильм"></div>
     </div>
@@ -141,7 +141,8 @@
   <dialog id="sets-dialog" aria-labelledby="sets-title">
     <button class="icon-button close" data-close aria-label="Закрыть"><svg aria-hidden="true"><use href="#close-icon"/></svg></button>
     <h2 id="sets-title">Свой набор</h2>
-    <p>Впиши названия и добавь к каждому фильму один или несколько кадров. Файлы останутся только в этой вкладке до перезагрузки.</p>
+    <p>Впиши названия и добавь кадры. После запуска на поле будут только твои фильмы. Этот браузер запомнит последний набор.</p>
+    <p id="remove-hint" class="fineprint" hidden>«Вернуть пример» удалит сохранённый набор из браузера.</p>
     <form id="sets-form">
       <div id="groups"></div>
       <button type="button" class="plain" id="add-film"><svg aria-hidden="true"><use href="#add-icon"/></svg>Добавить фильм</button>
@@ -169,5 +170,11 @@
   <template id="thumb-template">
     <button type="button" class="thumbnail"><img alt=""><svg aria-hidden="true"><use href="#close-icon"/></svg></button>
   </template>
+  <!-- Обычные скрипты работают и при открытии с диска по file://. -->
+  <script src="films.js"></script>
+  <script src="round.js"></script>
+  <script src="storage.js"></script>
+  <script src="sets.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>

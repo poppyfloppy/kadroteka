@@ -1,7 +1,8 @@
 // Правила раунда и подсчёт очков. См. SPEC.md.
-export const POINTS = Object.freeze({ hit: 1, miss: -1, bonus: 2 })
+'use strict'
+const POINTS = Object.freeze({ hit: 1, miss: -1, bonus: 2 })
 
-export class Round {
+class Round {
   constructor({ titles, frames }) {
     this.titles = titles
     this.frames = frames
@@ -68,7 +69,7 @@ export class Round {
   }
 }
 
-export function shuffled(frames) {
+function shuffled(frames) {
   const mix = frames.slice()
   for (let i = mix.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -80,3 +81,5 @@ export function shuffled(frames) {
   }
   return mix
 }
+
+if (typeof module !== 'undefined') module.exports = { Round, shuffled, POINTS }

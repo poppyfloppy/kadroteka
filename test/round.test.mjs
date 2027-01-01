@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Round, shuffled } from '../dist/round.mjs'
-import { demo } from '../dist/films.mjs'
+import { Round, shuffled } from '../dist/round.js'
+import { demo } from '../dist/films.js'
 
 const set = {
   titles: ['А', 'Б', 'В'],
