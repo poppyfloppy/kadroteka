@@ -28,16 +28,20 @@ function showStorageWarning(text) {
 }
 
 function start(set, shuffle = true) {
-  clearTimeout(showResultTimer)
   const frames = shuffle ? shuffled(set.frames) : set.frames
-  game = new Round({ titles: set.titles, frames })
+  showRound(new Round({ titles: set.titles, frames }))
+}
+
+function showRound(set) {
+  clearTimeout(showResultTimer)
+  game = set
   const scrollable = set.titles.length > MAX_TABS || set.titles.some(title => title.length > MAX_TITLE_LENGTH)
   $('.chooser').classList.toggle('scrollable', scrollable)
   films.classList.toggle('five', !scrollable && set.titles.length === MAX_TABS)
   films.style.gridTemplateColumns = set.titles.length < MAX_TABS ? 'repeat(' + set.titles.length + ', minmax(0, 1fr))' : ''
   films.replaceChildren(...game.titles.map(createFilm))
   board.replaceChildren(...game.frames.map(createFrame))
-  $('#total').textContent = frames.length
+  $('#total').textContent = game.frames.length
   $('#reset').disabled = false
   $('#announce').textContent = ''
   render()
@@ -56,7 +60,11 @@ function createFilm(title, i) {
 }
 
 function createFrame(frame, index) {
-  const button = clone('#frame-template')
+  const tile = clone('#frame-template')
+  const button = tile.querySelector('.frame')
+  const inspect = tile.querySelector('.inspect')
+  inspect.setAttribute('aria-label', 'Рассмотреть кадр ' + (index + 1))
+  inspect.onclick = () => inspectFrame(index)
   const art = button.querySelector('.art')
   if (frame.src) {
     const img = new Image()
@@ -70,8 +78,9 @@ function createFrame(frame, index) {
     art.style.setProperty('--position', x + '% ' + y + '%')
   }
   button.setAttribute('aria-label', frame.alt || 'Кадр ' + (index + 1))
+  if (game.found.has(index)) markFound(button, game.titles[frame.film])
   button.onclick = () => choose(button, index)
-  return button
+  return tile
 }
 
 function render() {
@@ -98,15 +107,17 @@ function revealActive() {
   if (right > films.scrollLeft + films.clientWidth) films.scrollLeft = right - films.clientWidth
 }
 
+function markFound(button, title) {
+  button.disabled = true
+  button.querySelector('.caption span').textContent = title
+  button.setAttribute('aria-label', 'Найдено. ' + title)
+}
+
 function choose(button, index) {
   const change = game.pick(index)
   if (!change) return
   const title = game.titles[change.film]
-  if (change.points > 0) {
-    button.disabled = true
-    button.querySelector('.caption span').textContent = title
-    button.setAttribute('aria-label', 'Найдено. ' + title)
-  }
+  if (change.points > 0) markFound(button, title)
   feedback(button, change)
   render()
   const next = change.bonus && !game.finished ? ' Теперь «' + game.titles[game.active] + '».' : ''
@@ -142,6 +153,7 @@ function feedback(button, { points, bonus }) {
 function showResult() {
   if (!game.finished || $('dialog[open]')) return
   clearTimeout(showResultTimer)
+  if (pairMatch) return showPairResult()
   $('#final-score').textContent = number(game.score)
   $('#max-score').textContent = game.maxScore
   $('#earned').textContent = signed(game.found.size * POINTS.hit)
@@ -169,4 +181,4 @@ $('#confirm-reset').onclick = replay
 $('#again').onclick = replay
 $('#results').onclick = showResult
 $('#help').onclick = () => $('#help-dialog').showModal()
-setupSets(start, demo)
+setupSets(start, demo).then(setupPair)

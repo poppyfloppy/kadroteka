@@ -50,6 +50,23 @@ test('Прогресс частично собранного фильма сох
   assert.equal(game.score, 7)
 })
 
+test('Точность учитывает ошибки, но не бонусы и не повторные нажатия на найденное', () => {
+  const game = new Round(set)
+  assert.equal(game.accuracy, 0)
+  game.pick(1)
+  game.pick(0)
+  game.pick(0)
+  game.pick(2)
+  assert.equal(game.accuracy, 2 / 3)
+  const other = new Round(set)
+  other.pick(2)
+  other.pick(0)
+  other.pick(1)
+  other.pick(3)
+  other.pick(3)
+  assert.equal(other.accuracy, 1)
+})
+
 test('Переход от последнего фильма к первому и единственный бонус за каждый', () => {
   const game = new Round(set)
   game.select(2)

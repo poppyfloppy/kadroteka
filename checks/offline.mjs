@@ -1,5 +1,8 @@
 // Игра из распакованной папки и автономный HTML в Chrome без сети.
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { demo } from '../dist/films.js'
@@ -23,20 +26,27 @@ test('Двойной клик по index.html в распакованной па
   assert.equal(await page.locator('#points').textContent(), '1')
 })
 
-async function startCustom(page) {
-  await page.click('#custom')
-  const names = page.locator('#groups .name')
-  const inputs = page.locator('#groups input[type=file]')
-  const picture = width => ({
+function picture(width) {
+  return {
     name: width + '.svg', mimeType: 'image/svg+xml',
     buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="50"/>`),
-  })
-  await names.first().fill('Море')
-  await names.last().fill('Горы')
-  await inputs.first().setInputFiles([picture(100), picture(110)])
+  }
+}
+
+async function startCustom(page) {
+  await page.click('#custom')
+  await fillTest(page)
+  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
+}
+
+async function fillTest(page, first = 'Море', last = 'Горы', twoFrames = false) {
+  const names = page.locator('#groups .name')
+  const inputs = page.locator('#groups input[type=file]')
+  await names.first().fill(first)
+  await names.last().fill(last)
+  await inputs.first().setInputFiles(twoFrames ? picture(100) : [picture(100), picture(110)])
   await inputs.last().setInputFiles(picture(120))
   await page.click('#sets-form [type=submit]')
-  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
 }
 
 async function checkCustom(page, titles = ['Море', 'Горы']) {
@@ -52,6 +62,45 @@ async function checkCustom(page, titles = ['Море', 'Горы']) {
   assert.deepEqual(widths.toSorted((a, b) => a - b), [100, 110, 120])
   return widths
 }
+
+async function photoFolder(t) {
+  const root = await mkdtemp(join(tmpdir(), 'Мои фильмы '))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  for (const [path, width] of [
+    ['Море/1.svg', 100], ['Море/Ещё/2.svg', 110], ['Горы/1.svg', 120],
+    ['В корне.svg', 130], ['.Скрытая/1.svg', 140], ['Пустая/брак.jpg', 0],
+  ]) {
+    const file = join(root, path)
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, width ? picture(width).buffer : 'broken')
+  }
+  return root
+}
+
+async function importFolder(page, dir) {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#choose-folder')])
+  await chooser.setFiles(dir)
+  await page.locator('#sets-dialog:not([inert]) #folder-status:not(:empty)').waitFor()
+}
+
+test('Папка даёт редактируемые названия и только пригодные кадры, пустой импорт сохраняет черновик', async t => {
+  const page = await openGame(t, '../index.html')
+  const root = await photoFolder(t)
+  await page.click('#custom')
+  await importFolder(page, root)
+  const titles = page.locator('.name')
+  assert.deepEqual(await titles.evaluateAll(inputs => inputs.map(i => i.value)), ['Горы', 'Море'])
+  assert.equal(await page.locator('.thumbnail').count(), 3)
+  await titles.first().fill('Вершины')
+  await importFolder(page, join(root, 'Пустая'))
+  await page.getByText(/нет подходящих/i).waitFor()
+  await page.click('#sets-form [type=submit]')
+  await page.locator('#sets-dialog').waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.locator('.frame').first().waitFor()
+  assert.deepEqual(await page.locator('.film-title').allTextContents(), ['Вершины', 'Море'])
+  assert.deepEqual(await page.locator('.counter').allTextContents(), ['0/1', '0/2'])
+})
 
 test('Свои названия и кадры полностью заменяют демо до и после повторной игры', async t => {
   const page = await openGame(t, '../index.html')
@@ -106,6 +155,117 @@ test('При временном запрете хранилища можно с�
   await reopened.goto(page.url())
   await reopened.locator('.frame').first().waitFor()
   assert.deepEqual(await reopened.locator('.film-title').allTextContents(), demo.titles)
+})
+
+test('Лупа показывает отдельный кадр атласа, меняет масштаб и не отправляет ответ', async t => {
+  const page = await openGame(t)
+  const positions = await page.locator('.frame .art').evaluateAll(arts => arts.map(a => getComputedStyle(a).backgroundPosition))
+  await page.locator('.inspect').first().click()
+  const art = page.locator('#stage .art')
+  assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[0])
+  const normal = await art.boundingBox()
+  await page.click('#zoom-in')
+  assert.ok((await art.boundingBox()).width > normal.width)
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await art.evaluate(el => getComputedStyle(el).backgroundPosition), positions[1])
+  assert.equal(await page.locator('#scale').innerText(), '100%')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#points').innerText(), '0')
+  assert.equal(await page.locator('#matched').innerText(), '0')
+  await page.locator('.frame').first().click()
+  await page.locator('.inspect').first().click()
+  await page.click('#viewer [data-close]')
+  assert.equal(await page.locator('#points').innerText(), '1')
+})
+
+test('В просмотре своей фотографии доступны приближение, перетаскивание и сброс', async t => {
+  const page = await openGame(t, '../index.html')
+  await startCustom(page)
+  const src = await page.locator('.frame img').first().getAttribute('src')
+  await page.locator('.inspect').first().click()
+  const art = page.locator('#stage img')
+  assert.equal(await art.getAttribute('src'), src)
+  await page.click('#zoom-in')
+  const box = await art.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 60, y)
+  await page.mouse.up()
+  assert.ok((await art.boundingBox()).x > box.x)
+  await page.click('#scale')
+  assert.equal(await page.locator('#scale').innerText(), '100%')
+})
+
+async function beginPair(page) {
+  await page.click('#pair')
+  await page.fill('#first-player', 'Лера')
+  await page.fill('#second-player', 'Илья')
+  await page.click('#pair-form [type=submit]')
+}
+
+async function solve(page, order) {
+  await page.click('#play-test')
+  assert.equal(await page.locator('#custom').isVisible(), false)
+  assert.equal(await page.locator('#reset').isVisible(), false)
+  assert.equal(await page.locator('.thumbnail').count(), 0)
+  const cards = page.locator('.frame')
+  const widths = await cards.locator('img').evaluateAll(images =>
+    Promise.all(images.map(async img => { await img.decode(); return img.naturalWidth }))
+  )
+  for (const width of order) await cards.nth(widths.indexOf(width)).click()
+  await page.click('#results')
+}
+
+test('Два своих теста, смена ролей и победа по точности с сохранением одиночного набора', async t => {
+  const page = await openGame(t)
+  await startCustom(page)
+  await beginPair(page)
+  const root = await photoFolder(t)
+  await importFolder(page, root)
+  await page.click('#sets-form [type=submit]')
+  assert.match(await page.locator('#handoff-title').innerText(), /Илья/)
+  await solve(page, [100, 120, 100, 110])
+  assert.match(await page.locator('#score-list').innerText(), /75%/)
+  await page.click('#pair-next')
+  assert.equal(await page.locator('.thumbnail').count(), 0)
+  await fillTest(page, 'Луна', 'Солнце', true)
+  assert.match(await page.locator('#handoff-title').innerText(), /Лера/)
+  await solve(page, [100, 120])
+  assert.match(await page.locator('#pair-outcome').innerText(), /Лера/)
+  assert.deepEqual(await page.locator('#score-list strong').allTextContents(), ['75%', '100%'])
+  await page.click('#pair-next')
+  await checkCustom(page)
+  await page.reload()
+  await page.locator('.frame').first().waitFor()
+  await checkCustom(page)
+})
+
+test('При одинаковой точности наборы разного размера дают ничью', async t => {
+  const page = await openGame(t, '../index.html')
+  await beginPair(page)
+  await fillTest(page)
+  await solve(page, [100, 110, 120])
+  await page.click('#pair-next')
+  await fillTest(page, 'День', 'Ночь', true)
+  await solve(page, [100, 120])
+  assert.equal(await page.locator('#pair-outcome').innerText(), 'Ничья')
+})
+
+test('На узком экране передача теста видна сразу, отмена матча возвращает начатый раунд', async t => {
+  const page = await openGame(t)
+  await page.setViewportSize({ width: 375, height: 660 })
+  await page.locator('.frame').first().click()
+  await beginPair(page)
+  await importFolder(page, await photoFolder(t))
+  const send = await page.locator('#sets-form [type=submit]').boundingBox()
+  assert.ok(send.y + send.height <= page.viewportSize().height)
+  await page.keyboard.press('Escape')
+  await page.click('#quit-pair')
+  assert.equal(await page.locator('#points').textContent(), '1')
+  assert.equal(await page.locator('.frame:disabled').count(), 1)
+  assert.equal(await page.locator('#custom').isVisible(), true)
 })
 
 test('Кадротека открывается без сети и показывает все разные участки атласа', async t => {

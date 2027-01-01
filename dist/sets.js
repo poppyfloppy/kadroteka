@@ -18,9 +18,12 @@ async function setupSets(start, demo) {
     panel.showModal()
   }
   panel.oncancel = event => {
-    if (panel.inert) event.preventDefault()
+    if (panel.inert || pairMatch) event.preventDefault()
+    if (pairMatch && !panel.inert) askToQuit()
   }
-  panel.querySelector('#add-film').onclick = () => addFilm().focus()
+  panel.querySelector('[data-close]').onclick = () => pairMatch ? askToQuit() : panel.close()
+  panel.querySelector('#add-film').onclick = () => addFilm().querySelector('.name').focus()
+  setupFolder()
   demoButton.onclick = () => returnToDemo(start, demo)
   form.onsubmit = event => {
     event.preventDefault()
@@ -44,8 +47,13 @@ async function setupSets(start, demo) {
   custom.disabled = false
 }
 
-function resetEditor() {
+function clearEditor() {
   for (const row of rows.keys()) removeFilm(row)
+  panel.querySelector('#folder-status').textContent = ''
+}
+
+function resetEditor() {
+  clearEditor()
   addFilm()
   addFilm()
 }
@@ -67,16 +75,21 @@ async function returnToDemo(start, demo) {
   start(demo)
 }
 
-async function startFromEditor(start) {
-  const collection = [...rows].map(([row, files]) => ({
+function editorCollection() {
+  return [...rows].map(([row, files]) => ({
     title: row.querySelector('.name').value.trim(),
     files: [...files.values()],
   }))
+}
+
+async function startFromEditor(start) {
+  const collection = editorCollection()
   const problem = validate(collection)
   if (problem) {
     message.textContent = problem
     return
   }
+  if (pairMatch) return passTest(collection)
   try {
     await saveChanges(() => localSet.save(collection))
     hasSavedSet = true
@@ -99,15 +112,20 @@ async function saveChanges(operation) {
   }
 }
 
-function playCustom(collection, start) {
-  cleanup()
+function createSet(collection) {
   const titles = collection.map(group => group.title)
   const frames = collection.flatMap(({ files }, film) =>
     files.map(file => ({ film, src: URL.createObjectURL(file) }))
   )
-  activeURLs = frames.map(frame => frame.src)
+  return { titles, frames }
+}
+
+function playCustom(collection, start) {
+  cleanup()
+  const set = createSet(collection)
+  activeURLs = set.frames.map(frame => frame.src)
   demoButton.hidden = false
-  start({ titles, frames })
+  start(set)
 }
 
 function validate(collection) {
@@ -142,7 +160,7 @@ function addFilm(title = '', savedFiles = []) {
   groups.append(row)
   refreshGroups()
   if (savedFiles.length) addPictures(row, savedFiles)
-  return row.querySelector('.name')
+  return row
 }
 
 function removeFilm(row) {
@@ -166,18 +184,27 @@ async function addPictures(row, files) {
     message.textContent = 'Загрузка кадров…'
   }
   decoding++
-  form.querySelector('[type=submit]').disabled = true
+  setLoading(true)
   for (const file of files) {
     if (!rows.has(row)) break
-    if (!await addPicture(row, file)) skipped.push(file.name)
+    const preview = await readPicture(file)
+    if (!preview) skipped.push(file.name)
+    else if (rows.has(row)) addPicture(row, preview)
+    else URL.revokeObjectURL(preview.url)
   }
   decoding--
   if (skipped.length) message.textContent = 'Не удалось открыть файлы — ' + skipped.join(', ')
   else if (!decoding) message.textContent = ''
-  form.querySelector('[type=submit]').disabled = decoding > 0
+  setLoading(decoding > 0)
 }
 
-async function addPicture(row, file) {
+function setLoading(busy) {
+  form.querySelector('[type=submit]').disabled = busy
+  panel.querySelector('#choose-folder').disabled = busy
+  document.querySelector('#pair').disabled = busy
+}
+
+async function readPicture(file) {
   // Для decode() ещё не вставленная миниатюра должна принадлежать активному документу.
   const template = document.querySelector('#thumb-template')
   const button = document.importNode(template.content.firstElementChild, true)
@@ -188,12 +215,12 @@ async function addPicture(row, file) {
     await img.decode()
   } catch {
     URL.revokeObjectURL(url)
-    return false
+    return null
   }
-  if (!rows.has(row)) {
-    URL.revokeObjectURL(url)
-    return true
-  }
+  return { button, file, url }
+}
+
+function addPicture(row, { button, file, url }) {
   rows.get(row).set(url, file)
   button.setAttribute('aria-label', 'Убрать ' + file.name)
   button.onclick = () => {
@@ -202,5 +229,4 @@ async function addPicture(row, file) {
     button.remove()
   }
   row.querySelector('.previews').append(button)
-  return true
 }
