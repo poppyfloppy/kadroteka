@@ -89,7 +89,9 @@ header { border-bottom: 1px solid #ffffff12 }
 .topbar, .brand, .tools, .hud, .stat, .headline { display: flex; align-items: center }
 .topbar { min-height: 80px; justify-content: space-between }
 .brand { gap: 10px; font-size: 1.5rem; font-weight: 800; letter-spacing: -.055em }
-.tools { gap: 26px }
+.tools { gap: 14px }
+#pair { color: var(--accent); background: #b59bff12; box-shadow: inset 0 0 0 1px #b59bff44 }
+#pair:hover { background: #b59bff24 }
 .tools .subtle { border-radius: 100px; padding-inline: 15px 18px; min-height: 41px }
 .tools svg { width: 19px; height: 19px }
 .headline { padding-top: var(--top-space); justify-content: space-between; gap: 14px }
@@ -162,6 +164,23 @@ header { border-bottom: 1px solid #ffffff12 }
 
 /* Кадры */
 #board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap) }
+.tile { position: relative; min-width: 0; display: grid }
+.inspect {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #11111abc;
+  color: white;
+  border: 1px solid #ffffff36;
+}
+.inspect svg { width: 18px; height: 18px }
+.inspect:hover, .inspect:focus-visible { background: var(--accent); color: var(--on-accent) }
+@media (hover: hover) {
+  .tile:not(:hover, :focus-within) .inspect { opacity: .58 }
+}
 .frame {
   position: relative;
   isolation: isolate;
@@ -268,6 +287,36 @@ dialog[open] { animation: enter .2s ease-out }
 dialog::backdrop { background: #050509b8; backdrop-filter: blur(7px) }
 @keyframes enter { from { transform: translateY(10px); opacity: 0 } }
 .close { position: absolute; top: 16px; right: 16px }
+#viewer { max-width: min(94vw, 1120px); padding: 0; max-height: 98dvh; border-radius: 18px; background: #16161c }
+#viewer::backdrop { background: #050509e6 }
+.viewer-bar, .zoom-controls { display: flex; align-items: center; justify-content: space-between }
+.viewer-bar { padding: 8px 14px }
+#viewer-title { padding-left: 6px; font-size: .95rem }
+.zoom-controls { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); border-radius: 24px }
+.zoom-controls .icon-button { font-size: 1.35rem }
+.zoom-controls button:disabled { opacity: .35 }
+#scale { min-width: 64px; height: 40px; color: var(--accent); font-variant-numeric: tabular-nums }
+#stage {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  height: min(72dvh, 720px, 96dvh - 116px);
+  overflow: hidden;
+  background: #09090c;
+  touch-action: none;
+  user-select: none;
+}
+#stage .art {
+  position: static;
+  z-index: auto;
+  width: min(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  height: auto;
+  pointer-events: none;
+  transition: none;
+}
+#stage.enlarged { cursor: grab }
+#stage.enlarged:active { cursor: grabbing }
 dialog p { color: #c0bfcb; margin-top: 14px }
 .fineprint { font-size: .875rem; color: var(--muted) }
 .rules { list-style: none; padding: 0; margin: 22px 0 }
@@ -281,10 +330,43 @@ dialog p { color: #c0bfcb; margin-top: 14px }
 .breakdown { border-top: 1px solid var(--line); padding-top: 11px }
 .breakdown div { display: flex; justify-content: space-between; padding-top: 8px; color: #cfced7 }
 
+/* Два теста на одном устройстве */
+body:not(.in-pair) .pair-only,
+.in-pair :is(#custom, #reset, #sets-intro, #remove-hint, #demo, #storage-warning, h1) { display: none }
+.in-pair :is(header, main), .pair-screen, #pair-prompt { overflow-wrap: anywhere }
+.in-pair:has(:is(.pair-screen, #sets-dialog)[open]) main { visibility: hidden }
+#turn { font-weight: 800; font-size: clamp(1.4rem, 3vw, 2.3rem); line-height: 1.2; letter-spacing: -.04em }
+.players { display: flex; gap: 12px; margin-top: 24px }
+.players label { flex: 1; min-width: 0; color: var(--muted); font-size: .85rem }
+.players input { display: block; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); padding: 12px; width: 100%; font-size: 1rem; color: var(--text) }
+.pair-screen { text-align: center }
+.pair-screen::backdrop { background: var(--bg) }
+.pair-mark { color: var(--accent); width: 48px; height: 48px }
+.round-label { margin: 12px 0 4px; color: var(--accent); font-weight: 750 }
+.leave { margin-top: 10px; color: var(--muted) }
+#score-list { display: grid; gap: 10px; margin-top: 20px }
+.player-score { display: flex; align-items: center; justify-content: space-between; background: var(--bg); padding: 14px; gap: 8px; border-radius: 14px; text-align: left }
+.player-score strong { color: var(--good); font-size: 1.35rem; white-space: nowrap }
+.player-score .fineprint { margin-top: 4px; font-size: .8125rem }
+
 /* Свой набор */
-#sets-dialog { max-width: min(575px, 94vw) }
+#sets-dialog { max-width: min(575px, 94vw); padding-bottom: 0; scroll-padding-bottom: 80px }
+#sets-form .actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 8px;
+  padding: 12px 0 18px;
+  background: #1b1b22;
+  box-shadow: 0 -8px 12px #1b1b22d9;
+}
+#sets-form:has(#demo[hidden]) [type=submit], .in-pair #sets-form [type=submit] { width: 100% }
 #sets-dialog::backdrop { background: var(--bg) }
 #storage-warning { color: var(--accent); margin-bottom: 12px }
+#folder-import { margin-top: 20px; padding: 14px; border-radius: 15px; background: #b59bff0c; border: 1px dashed #b59bff55 }
+#choose-folder { color: var(--accent); width: 100%; background: #b59bff10; box-shadow: none }
+#folder-import .fineprint { text-align: center; margin-top: 10px }
+#folder-status:not(:empty) { margin-top: 12px; font-size: .9rem; color: var(--good) }
+#folder-status.problem { color: var(--bad) }
 #groups { margin: 24px 0 8px }
 .group + .group { margin-top: 10px }
 .group-tools, .previews { display: flex; align-items: center; gap: 8px }
@@ -402,6 +484,15 @@ dialog p { color: #c0bfcb; margin-top: 14px }
   .actions { gap: 8px }
   dialog button.subtle, dialog button.primary { font-size: .875rem; padding-inline: 11px }
 }
+@media (max-width: 465px) {
+  .tools .subtle { padding-inline: 10px; font-size: .8125rem }
+  .tools .subtle svg { display: none }
+  .players { flex-direction: column }
+  .brand { font-size: 1.125rem; gap: 5px }
+  .brand img { width: 26px; height: 26px }
+  #help { width: 32px }
+  #turn { font-size: 1.45rem }
+}
 @media (max-width: 399px) {
   .film { padding-inline: 7px }
   .hud { gap: 10px }
@@ -409,8 +500,8 @@ dialog p { color: #c0bfcb; margin-top: 14px }
 }
 @media (max-width: 365px) {
   .wrap { width: calc(100% - 24px) }
-  .tools .subtle { font-size: .8125rem; padding-inline: 7px 9px }
-  .brand { font-size: 1.125rem; gap: 4px }
+  .brand img { display: none }
+  .tools .subtle { padding-inline: 7px }
   .tools { gap: 2px }
   #films.five { display: flex }
   .film { flex: 1 0 auto; max-width: 100%; gap: 6px }

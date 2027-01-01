@@ -43,6 +43,11 @@ class Round {
     return this.found.size * POINTS.hit + this.errors * POINTS.miss + this.bonus
   }
 
+  get accuracy() {
+    const attempts = this.found.size + this.errors
+    return attempts ? this.found.size / attempts : 0
+  }
+
   select(film) {
     if (!this.complete(film)) this.active = film
   }
