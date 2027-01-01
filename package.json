@@ -1,0 +1,12 @@
+{
+  "name": "kadroteka",
+  "private": true,
+  "scripts": {
+    "offline": "node scripts/offline.mjs",
+    "test": "node --test",
+    "test:offline": "npm run offline && node --test checks/offline.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.60.0"
+  }
+}
