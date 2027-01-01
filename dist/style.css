@@ -526,6 +526,7 @@ body:not(.in-pair) .pair-only,
   .stat { gap: 3px }
   .found svg { display: none }
   .hud { gap: 8px }
+  .player-score { padding-inline: 9px }
   .brand img { display: none }
   .tools .subtle { padding-inline: 7px }
   .tools { gap: 2px }
